@@ -88,7 +88,7 @@ for i,b in enumerate(books,31):
     r.update(formats=b["formats"],identifier=b["links"][0]["url"].split("/dp/")[1].split("?")[0],featured=i==31)
     # Do not present UlyArc as the publisher or assign an unverified ISBN/imprint.
     new_books.append(r)
-    registry["publishedCatalog"]["books"].insert(0,b)
+    registry["publishedCatalog"]["books"].insert(i-31,b)
 for r in records:
     if r.get("featured"):r["featured"]=False
 records=new_books+records
@@ -104,8 +104,12 @@ registry["publishedCatalog"]["publishedBookCount"]=32
 # Preserve category structure, update totals if it is count-based.
 cats=registry["publishedCatalog"].get("categories")
 if isinstance(cats,dict):
-    for b in books:
-        if isinstance(cats.get(b["category"]),int):cats[b["category"]]+=1
+    for k,v in cats.items():
+        if isinstance(v,dict):
+            count=sum(b.get("category")==k for b in registry["publishedCatalog"]["books"])
+            v["room_intro_en"]=str(count)+" published works. "+v.get("desc_en","")
+            v["room_intro_es"]=str(count)+" obras publicadas. "+v.get("desc_es","")
+        elif isinstance(v,int):cats[k]=sum(b.get("category")==k for b in registry["publishedCatalog"]["books"])
 if isinstance(registry.get("derivedViews",{}).get("nightVendorPublishedHorror"),list):
     v=registry["derivedViews"]["nightVendorPublishedHorror"]
     if v and isinstance(v[0],dict) and "slug" in v[0]:v.append(books[1])
@@ -121,6 +125,10 @@ for b in registry["publishedCatalog"]["books"]:
     for link in b.get("links",[]):
         if "url" in link:link["url"]=tag(link["url"])
 save("data/house-records.json",records);save("data/ulyarc-ecosystem-registry.json",registry)
+integrity=load("data/house-registry-integrity.json")
+integrity.update(recordsSha256=hashlib.sha256((root/"data/house-records.json").read_bytes()).hexdigest(),recordCount=len(records),reviewed="2026-12-11",note="Cumulative visitor and catalog synchronization; original records preserved.")
+save("data/house-registry-integrity.json",integrity)
+
 # All new pages reuse the existing, original site shell and retain header/footer,
 # navigation and rights framework. No CSS-inline or new network permissions.
 def shell(template,path,title,desc,main,es):
@@ -154,7 +162,7 @@ def record_page(r,desc,es):
     links=paid(r["official"],t(es,"View editions on Amazon","Ver ediciones en Amazon"),es) if book else action(r["official"],t(es,"Visit the official project","Visitar el proyecto oficial"))
     if r.get("editions"):links=action(r["editions"][0]["url"],"English")+action(r["editions"][1]["url"],"Español")
     inquiry=prefix+"/business/contact/?record="+quote(r["id"])+"&title="+quote(title)+"&category="+quote("Publishing Rights" if book else "Licensing")+"#inquiry-form"
-    return '<main class="page-shell" data-room="house" id="main-content"><nav class="breadcrumbs" aria-label="'+t(es,"Breadcrumb","Ruta de navegación")+'"><a href="'+prefix+'/house/">The House</a> / <a href="'+catpath+'">'+t(es,"Books","Libros") if False else '<main class="page-shell" data-room="house" id="main-content"><nav class="breadcrumbs" aria-label="'+t(es,"Breadcrumb","Ruta de navegación")+'"><a href="'+prefix+'/house/">The House</a> / <a href="'+catpath+'">'+t(es,"Record index","Índice de registros")+'</a></nav><header class="page-hero"><p class="eyebrow">'+label+' · '+r["id"]+'</p><h1>'+esc(title)+'</h1><p class="lede">'+esc(desc)+'</p></header><div class="record-layout"><article class="prose"><h2>'+t(es,"About the work","Sobre la obra")+'</h2><p>'+esc(desc)+'</p><dl class="record-table">'+rows+'</dl><section class="record-rights-notice"><h2>'+t(es,"Public record ≠ public license","Registro público ≠ licencia pública")+'</h2><p>'+t(es,"This informational record maintains creator, status and destination information supplied for the work. It does not establish legal ownership, create copyright, replace government registration, certify legal title or grant a license. Qualified inquiries are reviewed individually.","Este registro informativo conserva los datos de creación, estado y destino de la obra. No establece titularidad legal, crea derechos de autor, sustituye el registro gubernamental, certifica titularidad ni concede una licencia. Las consultas profesionales se revisan individualmente.")+'</p><a href="'+prefix+'/house/rights-and-provenance/">'+t(es,"Rights and provenance","Derechos y procedencia")+'</a></section></article><aside class="side-card"><p class="eyebrow">'+r["id"]+'</p><h2>'+t(es,"Explore the work","Explora la obra")+'</h2><div class="record-actions">'+links+action(inquiry,t(es,"Make a rights inquiry","Consultar derechos"))+action(prefix+"/explore/",t(es,"Explore the creative world","Explorar el universo creativo"))+'</div></aside></div>'+(disclosure(es) if book else '')+'</main>'
+    return '<main class="page-shell" data-room="house" id="main-content"><nav class="breadcrumbs" aria-label="'+t(es,"Breadcrumb","Ruta de navegación")+'"><a href="'+prefix+'/house/">The House</a> / <a href="'+catpath+'">'+t(es,"Record index","Índice de registros")+'</a></nav><header class="page-hero"><p class="eyebrow">'+label+' · '+r["id"]+'</p><h1>'+esc(title)+'</h1><p class="lede">'+esc(desc)+'</p></header><div class="record-layout"><article class="prose"><h2>'+t(es,"About the work","Sobre la obra")+'</h2><p>'+esc(desc)+'</p><dl class="record-table">'+rows+'</dl><section class="record-rights-notice"><h2>'+t(es,"Public record ≠ public license","Registro público ≠ licencia pública")+'</h2><p>'+t(es,"This informational record maintains creator, status and destination information supplied for the work. It does not establish legal ownership, create copyright, replace government registration, certify legal title or grant a license. Qualified inquiries are reviewed individually.","Este registro informativo conserva los datos de creación, estado y destino de la obra. No establece titularidad legal, crea derechos de autor, sustituye el registro gubernamental, certifica titularidad ni concede una licencia. Las consultas profesionales se revisan individualmente.")+'</p><a href="'+prefix+'/house/rights-and-provenance/">'+t(es,"Rights and provenance","Derechos y procedencia")+'</a></section></article><aside class="side-card"><p class="eyebrow">'+r["id"]+'</p><h2>'+t(es,"Explore the work","Explora la obra")+'</h2><div class="record-actions">'+links+action(inquiry,t(es,"Make a rights inquiry","Consultar derechos"))+action(prefix+"/explore/",t(es,"Explore the creative world","Explorar el universo creativo"))+'</div></aside></div>'+(disclosure(es) if book else '')+'</main>'
 for es in (False,True):
     prefix="es/" if es else ""
     for r,b in zip(new_books,books):
@@ -233,6 +241,9 @@ for es in (False,True):
     # Put visitor route immediately after the cinematic hero, before status.
     s,nsub=re.subn(r'(<section\b[^>]*id="current-status"[^>]*>)',lambda m:block+m[0],s,count=1);assert nsub==1
     s=s.replace("Newest release · UlyArc Publishing book brand/imprint","From the catalog · UlyArc Publishing book brand/imprint")
+    hero='<div class="hero-actions reveal">'+action(pre+"/house/books/",t(es,"Discover the books","Descubre los libros"))+action(pre+"/explore/",t(es,"Explore the creative worlds","Explora los mundos creativos"))+'<a class="text-link" href="'+pre+'/business/rights-and-licensing/">'+t(es,"Professional inquiries","Consultas profesionales")+' ↗</a></div>'
+    s=re.sub(r'<div class="hero-actions reveal">.*?</div>',lambda m:hero,s,count=1,flags=re.S)
+
     s=s.replace("Lanzamiento más reciente","Del catálogo").replace("Nuevo lanzamiento · UlyArc Publishing","Del catálogo · UlyArc Publishing")
     put(n,s)
     # Add a clear discovery route within existing central pages, without duplication of project listings.
@@ -277,6 +288,20 @@ css="""/* December 2026 visitor-first editorial enhancement */
 @media(prefers-reduced-motion:reduce){.visitor-route,.visitor-project,.visitor-jumps a{transition:none!important}}
 """
 put("assets/css/visitor-2026.css",css)
+# Preserve all existing navigation, with explicit discovery in the mobile menu.
+for page in root.rglob("*.html"):
+    n=page.relative_to(root).as_posix()
+    es=n.startswith("es/")
+    pre="/es" if es else ""
+    s=read(n)
+    start=s
+    pattern=r'(<nav class="menu-nav">)'
+    s=re.sub(pattern,lambda m:m[0]+'<a href="'+pre+'/explore/">'+t(es,"Explore projects","Explorar proyectos")+'</a><a href="'+pre+'/house/books/">'+t(es,"All books","Todos los libros")+'</a>',s,count=1)
+    if n in ("index.html","es/index.html","explore/index.html","es/explore/index.html"):
+        # Desktop primary menu retains all five original destinations in the other rooms;
+        # on discovery/home, replace Work label with a clearer project entry and keep Work in menu.
+        s=re.sub(r'(<nav[^>]*class="desktop-nav">\s*)<a href="[^"]*originals/">[^<]*</a>',lambda m:m[1]+'<a href="'+pre+'/explore/">'+t(es,"Explore","Explorar")+'</a>',s,count=1)
+    if s!=start:put(n,s)
 # Use the existing shared site.css import mechanism rather than adding any inline style.
 # CSS imports must precede declarations; the new file is same-origin.
 s=read("assets/css/site.css")
